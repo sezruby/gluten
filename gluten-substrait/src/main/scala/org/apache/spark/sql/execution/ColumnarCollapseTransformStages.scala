@@ -194,6 +194,11 @@ case class ColumnarCollapseTransformStages(glutenConf: GlutenConfig) extends Rul
   /** Inserts an InputIteratorTransformer on top of those that do not support transform. */
   private def insertInputIteratorTransformer(plan: SparkPlan): SparkPlan = {
     plan match {
+      case scan: BasicScanExecTransformer if !scan.nativeScanConfig.isEmpty =>
+        // Each credentialed scan gets its own native connector. The adapter passes batches,
+        // so a join of two scopes on the same account does not convert their rows.
+        ColumnarCollapseTransformStages.wrapInputIteratorTransformer(
+          WholeStageTransformer(scan)(-1))
       case p if p.isInstanceOf[WholeStageTransformer] || !supportTransform(p) =>
         // TODO: if p.isInstanceOf[WholeStageTransformer], we can merge two whole stage
         //  transformers.

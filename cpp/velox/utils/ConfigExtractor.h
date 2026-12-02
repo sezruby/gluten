@@ -43,6 +43,11 @@ std::shared_ptr<facebook::velox::config::ConfigBase> createHiveConnectorConfig(
     const std::shared_ptr<facebook::velox::config::ConfigBase>& conf,
     FileSystemType fsType = FileSystemType::kAll);
 
+/// Apply operation-scoped Azure settings over backend defaults.
+std::shared_ptr<facebook::velox::config::ConfigBase> createRuntimeHiveConnectorConfig(
+    const std::shared_ptr<facebook::velox::config::ConfigBase>& backendConf,
+    const std::unordered_map<std::string, std::string>& runtimeConf);
+
 void overwriteVeloxConf(
     const facebook::velox::config::ConfigBase* from,
     std::unordered_map<std::string, std::string>& to,

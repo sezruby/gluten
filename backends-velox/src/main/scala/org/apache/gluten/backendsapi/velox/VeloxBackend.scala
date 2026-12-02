@@ -20,6 +20,7 @@ import org.apache.gluten.GlutenBuildInfo._
 import org.apache.gluten.backendsapi._
 import org.apache.gluten.config.{GlutenConfig, VeloxConfig}
 import org.apache.gluten.exception.GlutenNotSupportException
+import org.apache.gluten.execution.NativeScanConfig
 import org.apache.gluten.execution.ValidationResult
 import org.apache.gluten.execution.WriteFilesExecTransformer
 import org.apache.gluten.expression.WindowFunctionsBuilder
@@ -91,6 +92,21 @@ object VeloxBackend {
 }
 
 object VeloxBackendSettings extends BackendSettingsApi {
+  override def nativeScanConfig(
+      options: Map[String, String],
+      paths: Seq[String],
+      hadoopConf: Configuration): NativeScanConfig = {
+    val conf = new Configuration(hadoopConf)
+    options.foreach { case (key, value) => conf.set(key, value) }
+    NativeScanConfig(AzureStorageConfig.forPaths(paths, conf, "read"))
+  }
+
+  override def nativeWriteConfig(
+      path: String,
+      hadoopConf: Configuration): Map[String, String] = {
+    AzureStorageConfig.forPaths(Seq(path), hadoopConf, "create-file")
+  }
+
   override def supportNativeIncrementMetric(): Boolean = true
 
   val SHUFFLE_SUPPORTED_CODEC = Set("lz4", "zstd")

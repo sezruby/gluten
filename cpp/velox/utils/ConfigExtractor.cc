@@ -357,6 +357,25 @@ std::shared_ptr<facebook::velox::config::ConfigBase> createHiveConnectorConfig(
   return std::make_shared<facebook::velox::config::ConfigBase>(std::move(hiveConfMap));
 }
 
+std::shared_ptr<facebook::velox::config::ConfigBase> createRuntimeHiveConnectorConfig(
+    const std::shared_ptr<facebook::velox::config::ConfigBase>& backendConf,
+    const std::unordered_map<std::string, std::string>& runtimeConf) {
+  auto merged = createHiveConnectorConfig(backendConf)->rawConfigs();
+  bool scopedAzure = false;
+  constexpr std::string_view hadoopPrefix = "spark.hadoop.";
+  for (const auto& [key, value] : runtimeConf) {
+    if (key.starts_with("spark.hadoop.fs.azure.")) {
+      merged[key.substr(hadoopPrefix.size())] = value;
+      scopedAzure = true;
+    }
+  }
+  if (scopedAzure) {
+    merged[facebook::velox::connector::hive::HiveConfig::kEnableFileHandleCache] = "false";
+    merged["fs.azure.filesystem.cache.enabled"] = "false";
+  }
+  return std::make_shared<facebook::velox::config::ConfigBase>(std::move(merged));
+}
+
 void overwriteVeloxConf(
     const facebook::velox::config::ConfigBase* from,
     std::unordered_map<std::string, std::string>& to,

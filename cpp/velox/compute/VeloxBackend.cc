@@ -215,7 +215,8 @@ void VeloxBackend::init(
 #endif
 #ifdef ENABLE_ABFS
   velox::filesystems::registerAbfsFileSystem();
-  velox::filesystems::registerAzureClientProvider(*hiveConnectorConfig_);
+  // Built-in Azure factories are selected from each filesystem configuration.
+  // Registering them by account here would lock later operations to startup auth.
 #endif
 
 #ifdef GLUTEN_ENABLE_GPU
@@ -434,21 +435,26 @@ void VeloxBackend::initCache() {
 
 std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createHiveConnector(
     const std::string& connectorId,
-    folly::Executor* ioExecutor) const {
-  return std::make_shared<velox::connector::hive::HiveConnector>(connectorId, hiveConnectorConfig_, ioExecutor);
+    folly::Executor* ioExecutor,
+    const std::unordered_map<std::string, std::string>& runtimeConf) const {
+  auto config = createRuntimeHiveConnectorConfig(backendConf_, runtimeConf);
+  return std::make_shared<velox::connector::hive::HiveConnector>(connectorId, config, ioExecutor);
 }
 
 std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createDeltaConnector(
     const std::string& connectorId,
-    folly::Executor* ioExecutor) const {
-  return std::make_shared<delta::DeltaConnector>(connectorId, hiveConnectorConfig_, ioExecutor);
+    folly::Executor* ioExecutor,
+    const std::unordered_map<std::string, std::string>& runtimeConf) const {
+  auto config = createRuntimeHiveConnectorConfig(backendConf_, runtimeConf);
+  return std::make_shared<delta::DeltaConnector>(connectorId, config, ioExecutor);
 }
 
 std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createIcebergConnector(
     const std::string& connectorId,
-    folly::Executor* ioExecutor) const {
-  return std::make_shared<velox::connector::hive::iceberg::IcebergConnector>(
-      connectorId, hiveConnectorConfig_, ioExecutor);
+    folly::Executor* ioExecutor,
+    const std::unordered_map<std::string, std::string>& runtimeConf) const {
+  auto config = createRuntimeHiveConnectorConfig(backendConf_, runtimeConf);
+  return std::make_shared<velox::connector::hive::iceberg::IcebergConnector>(connectorId, config, ioExecutor);
 }
 
 std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createValueStreamConnector(
@@ -467,9 +473,11 @@ std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createKafka
 #ifdef GLUTEN_ENABLE_GPU
 std::shared_ptr<facebook::velox::connector::Connector> VeloxBackend::createCudfHiveConnector(
     const std::string& connectorId,
-    folly::Executor* ioExecutor) const {
+    folly::Executor* ioExecutor,
+    const std::unordered_map<std::string, std::string>& runtimeConf) const {
+  auto config = createRuntimeHiveConnectorConfig(backendConf_, runtimeConf);
   facebook::velox::cudf_velox::connector::hive::CudfHiveConnectorFactory factory;
-  return factory.newConnector(connectorId, hiveConnectorConfig_, ioExecutor);
+  return factory.newConnector(connectorId, config, ioExecutor);
 }
 #endif
 

@@ -17,7 +17,7 @@
 package org.apache.gluten.backendsapi
 
 import org.apache.gluten.config.GlutenConfig
-import org.apache.gluten.execution.ValidationResult
+import org.apache.gluten.execution.{NativeScanConfig, ValidationResult}
 import org.apache.gluten.extension.columnar.transition.Convention
 import org.apache.gluten.sql.shims.SparkShimLoader
 import org.apache.gluten.substrait.rel.LocalFilesNode
@@ -112,6 +112,15 @@ trait BackendSettingsApi {
   def recreateJoinExecOnFallback(): Boolean = false
 
   def excludeScanExecFromCollapsedStage(): Boolean = false
+
+  /** Returns credentials bound to this scan, rather than the executor's startup configuration. */
+  def nativeScanConfig(
+      options: Map[String, String],
+      paths: Seq[String],
+      hadoopConf: Configuration): NativeScanConfig = NativeScanConfig.empty
+
+  /** Returns the native storage configuration captured when this write is prepared. */
+  def nativeWriteConfig(path: String, hadoopConf: Configuration): Map[String, String] = Map.empty
 
   /**
    * After https://github.com/apache/spark/pull/36698, every arithmetic should report the accurate

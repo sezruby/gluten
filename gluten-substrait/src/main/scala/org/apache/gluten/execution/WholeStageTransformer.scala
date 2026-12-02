@@ -52,7 +52,8 @@ case class WholeStageTransformContext(
     root: PlanNode,
     substraitContext: SubstraitContext = null,
     enableCudf: Boolean = false,
-    supportsValueStreamDynamicFilter: Boolean = true)
+    supportsValueStreamDynamicFilter: Boolean = true,
+    nativeScanConfig: NativeScanConfig = NativeScanConfig.empty)
 
 /** Base interface for a query plan that can be interpreted to Substrait representation. */
 trait TransformSupport extends ValidatablePlan {
@@ -258,11 +259,16 @@ case class WholeStageTransformer(child: SparkPlan, materializeInput: Boolean = f
       PlanBuilder.makePlan(substraitContext, Lists.newArrayList(childCtx.root), outNames)
     }
 
+    val scanConfigs = findAllLeafTransformers().collect {
+      case scan: BasicScanExecTransformer if !scan.nativeScanConfig.isEmpty => scan.nativeScanConfig
+    }
+    require(scanConfigs.size <= 1, "Credentialed native scans must have separate stage contexts")
     WholeStageTransformContext(
       planNode,
       substraitContext,
       offloadCuda,
-      !hasNonDeterministicExprInJoinProbe(child))
+      !hasNonDeterministicExprInJoinProbe(child),
+      scanConfigs.headOption.getOrElse(NativeScanConfig.empty))
   }
 
   /**

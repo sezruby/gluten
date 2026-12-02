@@ -197,3 +197,23 @@ df.write.option("parquet.block.rows").save()
 	</tr>
 </tbody>
 </table>
+
+## Azure credentials for native reads and writes
+
+ABFS credentials set on a read, a write, or the effective Hadoop configuration
+are captured for that operation. Separate scans use separate native connectors;
+columnar batches pass between stages without converting the data to rows.
+Operation-scoped Azure credentials bypass filesystem, file-handle and byte caches
+that could otherwise reuse authorization from a previous operation.
+
+For Hadoop `SASTokenProvider` implementations returning a fixed token, set
+`spark.gluten.sql.columnar.backend.velox.azure.sasProviderSnapshot.enabled=true`.
+The provider is initialized on the driver with the effective Hadoop configuration,
+and its token is sent to native readers or writers as an account-scoped fixed SAS
+value. Enable this only when the token permits all requests and remains valid for
+the whole operation. Providers that must refresh tokens during an operation need
+a native refresh callback. The option defaults to false; an explicit
+`fs.azure.sas.fixed.token.<account-host>` is also supported.
+
+Native operation-scoped credentials require Velox filesystem cache bypass support
+(`fs.azure.filesystem.cache.enabled`).

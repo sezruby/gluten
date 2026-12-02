@@ -122,6 +122,19 @@ trait BasicScanExecTransformer extends LeafTransformSupport with BaseDataSource 
   /** Returns the options given to this read, e.g. `spark.read.option(...)`. */
   def getReadOptions: Map[String, String] = Map.empty
 
+  /** Freezes the read options and effective session credentials for the native scan. */
+  lazy val nativeScanConfig: NativeScanConfig = {
+    val conf = new org.apache.hadoop.conf.Configuration(sparkContext.hadoopConfiguration)
+    val sessionConf = SQLConf.get.getAllConfs
+    sessionConf.foreach {
+      case (key, value) if key.startsWith(GlutenConfig.HADOOP_PREFIX) =>
+        conf.set(key.substring(GlutenConfig.HADOOP_PREFIX.length), value)
+      case _ =>
+    }
+    sessionConf.foreach { case (key, value) => conf.set(key, value) }
+    BackendsApiManager.getSettings.nativeScanConfig(getReadOptions, getRootPathsInternal, conf)
+  }
+
   def getInputStats: Option[InputStats] = Option.empty
 
   protected def validateExistenceDefaults(readSchema: StructType): ValidationResult = {
@@ -218,6 +231,13 @@ trait BasicScanExecTransformer extends LeafTransformSupport with BaseDataSource 
       )
     if (!validationResult.ok()) {
       return validationResult
+    }
+
+    try {
+      nativeScanConfig
+    } catch {
+      case unsupported: UnsupportedOperationException =>
+        return ValidationResult.failed(unsupported.getMessage)
     }
 
     val substraitContext = new SubstraitContext
