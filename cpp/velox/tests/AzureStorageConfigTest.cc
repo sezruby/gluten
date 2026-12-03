@@ -35,7 +35,8 @@ TEST(AzureStorageConfig, RuntimeCredentialsOverrideWithoutChangingBackendDefault
   EXPECT_EQ(b->get<std::string>(nativeTokenKey), "token-b");
   EXPECT_EQ(again->get<std::string>(nativeTokenKey), "token-a");
   EXPECT_EQ(backend->get<std::string>(tokenKey), "startup-token");
-  EXPECT_FALSE(facebook::velox::connector::hive::HiveConfig(a).isFileHandleCacheEnabled());
+  // Each runtime has its own connectors, and each connector its own file-handle cache.
+  EXPECT_TRUE(facebook::velox::connector::hive::HiveConfig(a).isFileHandleCacheEnabled());
   facebook::velox::filesystems::registerAbfsFileSystem(abfsFileSystemCacheKey);
   const std::string path = "abfss://container@account.dfs.core.windows.net/file";
   auto first = facebook::velox::filesystems::getFileSystem(path, a);

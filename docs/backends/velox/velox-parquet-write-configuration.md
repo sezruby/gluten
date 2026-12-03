@@ -203,16 +203,18 @@ df.write.option("parquet.block.rows").save()
 ABFS credentials set on a read, a write, or the effective Hadoop configuration
 are captured for that operation when they differ from the executor's startup
 `spark.hadoop.fs.azure.*` settings. Operations that use the startup settings run
-as before, with the shared file-handle and byte caches.
+as before, with the shared byte cache.
 
 When one native stage would contain scans with different captured credentials,
 each scan with captured credentials runs in its own stage and native connector;
 columnar batches pass between stages without converting the data to rows.
 ABFS filesystems use a SHA-256 identity of the complete connector configuration,
 so equal credential snapshots can reuse an instance and different snapshots stay
-isolated. The custom filesystem cache retains at most 128 instances. File-handle
-and byte caches are bypassed for operations with captured credentials because
-they can otherwise reuse authorization from a previous operation.
+isolated. The custom filesystem cache retains at most 128 instances. The byte
+cache is shared by the whole executor and keyed by file name, so operations with
+captured credentials bypass it; otherwise they could read bytes that another
+credential authorized. File handles stay cached: each task's native runtime has
+its own connectors, and each connector has its own file-handle cache.
 
 For Hadoop `SASTokenProvider` implementations returning a fixed token, set
 `spark.gluten.sql.columnar.backend.velox.azure.sasProviderSnapshot.enabled=true`.
