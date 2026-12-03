@@ -162,6 +162,10 @@ add_velox_test(velox_memory_test SOURCES MemoryManagerTest.cc)
 add_velox_test(buffer_outputstream_test SOURCES BufferOutputStreamTest.cc)
 add_velox_test(velox_whole_stage_dumper_test SOURCES
                VeloxWholeStageDumperTest.cc)
+if(ENABLE_ABFS)
+  add_velox_test(azure_storage_config_test SOURCES AzureStorageConfigTest.cc)
+endif()
+
 if(ENABLE_S3)
   add_velox_test(gluten_s3_file_system_test SOURCES GlutenS3FileSystemTest.cc)
 endif()
