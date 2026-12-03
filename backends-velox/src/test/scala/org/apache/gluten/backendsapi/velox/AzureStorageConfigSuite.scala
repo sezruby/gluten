@@ -45,7 +45,6 @@ class AzureStorageConfigSuite extends AnyFunSuite {
     assert(a(tokenKey) == "token-a")
     assert(b(tokenKey) == "token-b")
     assert(again == a)
-    assert(a(AzureStorageConfig.filesystemCacheKey) == "false")
     assert(!NativeScanConfig(a).toString.contains("token-a"))
   }
 

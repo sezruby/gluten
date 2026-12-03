@@ -17,7 +17,9 @@
 
 #include <gtest/gtest.h>
 #include "utils/ConfigExtractor.h"
+#include "velox/common/file/FileSystems.h"
 #include "velox/connectors/hive/HiveConfig.h"
+#include "velox/connectors/hive/storage_adapters/abfs/RegisterAbfsFileSystem.h"
 
 namespace gluten {
 
@@ -33,8 +35,17 @@ TEST(AzureStorageConfig, RuntimeCredentialsOverrideWithoutChangingBackendDefault
   EXPECT_EQ(b->get<std::string>(nativeTokenKey), "token-b");
   EXPECT_EQ(again->get<std::string>(nativeTokenKey), "token-a");
   EXPECT_EQ(backend->get<std::string>(tokenKey), "startup-token");
-  EXPECT_FALSE(a->get<bool>("fs.azure.filesystem.cache.enabled", true));
   EXPECT_FALSE(facebook::velox::connector::hive::HiveConfig(a).isFileHandleCacheEnabled());
+  facebook::velox::filesystems::registerAbfsFileSystem(abfsFileSystemCacheKey);
+  const std::string path = "abfss://container@account.dfs.core.windows.net/file";
+  auto first = facebook::velox::filesystems::getFileSystem(path, a);
+  EXPECT_NE(first, facebook::velox::filesystems::getFileSystem(path, b));
+  EXPECT_EQ(first, facebook::velox::filesystems::getFileSystem(path + "-other", again));
+  auto key = abfsFileSystemCacheKey(a, path);
+  EXPECT_EQ(key.size(), 64);
+  EXPECT_EQ(key.find("token-a"), std::string::npos);
+  EXPECT_EQ(key, abfsFileSystemCacheKey(again, path));
+  EXPECT_NE(key, abfsFileSystemCacheKey(b, path));
 }
 
 TEST(AzureStorageConfig, NoOverridePreservesStartupConfiguration) {
@@ -44,6 +55,21 @@ TEST(AzureStorageConfig, NoOverridePreservesStartupConfiguration) {
   auto config = createRuntimeHiveConnectorConfig(backend, {});
   EXPECT_EQ(config->get<std::string>("fs.azure.sas.fixed.token.account.dfs.core.windows.net"), "startup-token");
   EXPECT_TRUE(facebook::velox::connector::hive::HiveConfig(config).isFileHandleCacheEnabled());
+}
+
+TEST(AzureStorageConfig, CacheIdentityIncludesOptionsAndIgnoresMapOrder) {
+  using Config = facebook::velox::config::ConfigBase;
+  auto first = std::make_shared<Config>(
+      std::unordered_map<std::string, std::string>{{"endpoint", "host"}, {"credential", "secret"}});
+  auto reordered = std::make_shared<Config>(
+      std::unordered_map<std::string, std::string>{{"credential", "secret"}, {"endpoint", "host"}});
+  auto changed = std::make_shared<Config>(
+      std::unordered_map<std::string, std::string>{{"endpoint", "another-host"}, {"credential", "secret"}});
+  EXPECT_EQ(abfsFileSystemCacheKey(first, ""), abfsFileSystemCacheKey(reordered, ""));
+  EXPECT_NE(abfsFileSystemCacheKey(first, ""), abfsFileSystemCacheKey(changed, ""));
+  auto left = std::make_shared<Config>(std::unordered_map<std::string, std::string>{{"a", "bc"}});
+  auto right = std::make_shared<Config>(std::unordered_map<std::string, std::string>{{"ab", "c"}});
+  EXPECT_NE(abfsFileSystemCacheKey(left, ""), abfsFileSystemCacheKey(right, ""));
 }
 
 } // namespace gluten

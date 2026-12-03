@@ -31,7 +31,6 @@ import scala.util.control.NonFatal
 /** Resolves ABFS credentials for one native scan or write, without registering global providers. */
 private[apache] object AzureStorageConfig {
   val snapshotKey = "spark.gluten.internal.native.azure.credentials.snapshot"
-  val filesystemCacheKey = "spark.hadoop.fs.azure.filesystem.cache.enabled"
 
   private val authTypeKey = "fs.azure.account.auth.type"
   private val fixedSasKey = "fs.azure.sas.fixed.token"
@@ -109,9 +108,8 @@ private[apache] object AzureStorageConfig {
         }
     }
     if (result.nonEmpty) {
-      // Each snapshot owns its filesystem and file handles; account-only caches retain old tokens.
+      // File handles are scoped separately from the credential-aware filesystem cache.
       result(snapshotKey) = "true"
-      result(filesystemCacheKey) = "false"
       result("spark.gluten.sql.columnar.backend.velox.fileHandleCacheEnabled") = "false"
     }
     result.toMap

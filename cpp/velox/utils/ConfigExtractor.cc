@@ -18,6 +18,10 @@
 // This File includes common helper functions with Arrow dependency.
 
 #include "ConfigExtractor.h"
+#include <folly/String.h>
+#include <folly/ssl/OpenSSLHash.h>
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 
 #include "config/VeloxConfig.h"
@@ -371,9 +375,31 @@ std::shared_ptr<facebook::velox::config::ConfigBase> createRuntimeHiveConnectorC
   }
   if (scopedAzure) {
     merged[facebook::velox::connector::hive::HiveConfig::kEnableFileHandleCache] = "false";
-    merged["fs.azure.filesystem.cache.enabled"] = "false";
   }
   return std::make_shared<facebook::velox::config::ConfigBase>(std::move(merged));
+}
+
+std::string abfsFileSystemCacheKey(
+    std::shared_ptr<const facebook::velox::config::ConfigBase> conf,
+    std::string_view /*filePath*/) {
+  std::vector<std::pair<std::string_view, std::string_view>> entries;
+  entries.reserve(conf->rawConfigs().size());
+  for (const auto& [key, value] : conf->rawConfigs()) {
+    entries.emplace_back(key, value);
+  }
+  std::sort(entries.begin(), entries.end());
+  folly::ssl::OpenSSLHash::Digest digest;
+  digest.hash_init(EVP_sha256());
+  for (const auto& [key, value] : entries) {
+    for (auto field : {key, value}) {
+      auto size = std::to_string(field.size()) + ":";
+      digest.hash_update(folly::ByteRange(reinterpret_cast<const uint8_t*>(size.data()), size.size()));
+      digest.hash_update(folly::ByteRange(reinterpret_cast<const uint8_t*>(field.data()), field.size()));
+    }
+  }
+  std::array<uint8_t, 32> hash;
+  digest.hash_final(folly::MutableByteRange(hash.data(), hash.size()));
+  return folly::hexlify(folly::ByteRange(hash.data(), hash.size()));
 }
 
 void overwriteVeloxConf(

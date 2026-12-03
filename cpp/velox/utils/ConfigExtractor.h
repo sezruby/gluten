@@ -21,6 +21,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 #include "velox/common/config/Config.h"
@@ -47,6 +48,11 @@ std::shared_ptr<facebook::velox::config::ConfigBase> createHiveConnectorConfig(
 std::shared_ptr<facebook::velox::config::ConfigBase> createRuntimeHiveConnectorConfig(
     const std::shared_ptr<facebook::velox::config::ConfigBase>& backendConf,
     const std::unordered_map<std::string, std::string>& runtimeConf);
+
+/// Opaque identity of the complete ABFS connector configuration.
+std::string abfsFileSystemCacheKey(
+    std::shared_ptr<const facebook::velox::config::ConfigBase> conf,
+    std::string_view filePath);
 
 void overwriteVeloxConf(
     const facebook::velox::config::ConfigBase* from,

@@ -203,8 +203,11 @@ df.write.option("parquet.block.rows").save()
 ABFS credentials set on a read, a write, or the effective Hadoop configuration
 are captured for that operation. Separate scans use separate native connectors;
 columnar batches pass between stages without converting the data to rows.
-Operation-scoped Azure credentials bypass filesystem, file-handle and byte caches
-that could otherwise reuse authorization from a previous operation.
+ABFS filesystems use a SHA-256 identity of the complete connector configuration,
+so equal credential snapshots can reuse an instance and different snapshots stay
+isolated. The custom filesystem cache retains at most 128 instances. File-handle
+and byte caches are bypassed for operation-scoped Azure credentials because they
+can otherwise reuse authorization from a previous operation.
 
 For Hadoop `SASTokenProvider` implementations returning a fixed token, set
 `spark.gluten.sql.columnar.backend.velox.azure.sasProviderSnapshot.enabled=true`.
@@ -215,5 +218,5 @@ the whole operation. Providers that must refresh tokens during an operation need
 a native refresh callback. The option defaults to false; an explicit
 `fs.azure.sas.fixed.token.<account-host>` is also supported.
 
-Native operation-scoped credentials require Velox filesystem cache bypass support
-(`fs.azure.filesystem.cache.enabled`).
+Native operation-scoped credentials require the Velox
+`registerAbfsFileSystem(AbfsCacheKeyFn)` registration API.

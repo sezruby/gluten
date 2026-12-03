@@ -50,7 +50,6 @@ class VeloxFormatWriterInjectsSuite extends AnyFunSuite {
         "spark.sql.parquet.compression.codec" -> "snappy",
         s"spark.hadoop.$keyConf" -> "the-key",
         "spark.hadoop.fs.azure.account.auth.type.account.dfs.core.windows.net" -> "SharedKey",
-        "spark.hadoop.fs.azure.filesystem.cache.enabled" -> "false",
         AzureStorageConfig.snapshotKey -> "true",
         "spark.gluten.sql.columnar.backend.velox.fileHandleCacheEnabled" -> "false"
       ))
@@ -87,7 +86,6 @@ class VeloxFormatWriterInjectsSuite extends AnyFunSuite {
     val tokenKey = s"spark.hadoop.fs.azure.sas.fixed.token.$account"
     val prepared = Map(
       tokenKey -> "token-a",
-      "spark.hadoop.fs.azure.filesystem.cache.enabled" -> "false",
       AzureStorageConfig.snapshotKey -> "true").asJava
     val conf = new Configuration(false)
     conf.set(s"fs.azure.account.auth.type.$account", "SAS")
@@ -113,7 +111,6 @@ class VeloxFormatWriterInjectsSuite extends AnyFunSuite {
       nativeConf,
       conf)
     assert(result.get(tokenKey) == "native-token")
-    assert(result.get(AzureStorageConfig.filesystemCacheKey) == "false")
   }
 
   test("writes to other file systems are left as they are") {

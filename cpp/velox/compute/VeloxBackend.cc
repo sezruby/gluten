@@ -214,7 +214,7 @@ void VeloxBackend::init(
   velox::filesystems::registerGcsFileSystem();
 #endif
 #ifdef ENABLE_ABFS
-  velox::filesystems::registerAbfsFileSystem();
+  velox::filesystems::registerAbfsFileSystem(abfsFileSystemCacheKey);
   // Built-in Azure factories are selected from each filesystem configuration.
   // Registering them by account here would lock later operations to startup auth.
 #endif
