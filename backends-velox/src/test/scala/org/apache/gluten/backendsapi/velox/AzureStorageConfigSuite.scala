@@ -106,6 +106,30 @@ class AzureStorageConfigSuite extends AnyFunSuite {
     assert(error.getCause == null)
   }
 
+  test("credentials equal to the executor's startup settings are not captured") {
+    val path = Seq(s"abfss://a@$host/table")
+    val authKey = s"spark.hadoop.fs.azure.account.auth.type.$host"
+    val accountKey = s"spark.hadoop.fs.azure.account.key.$host"
+    val conf = new Configuration(false)
+    conf.set(s"fs.azure.account.auth.type.$host", "SharedKey")
+    conf.set(s"fs.azure.account.key.$host", "startup-key")
+    val startup = Map(authKey -> "SharedKey", accountKey -> "startup-key")
+    assert(AzureStorageConfig.forPaths(path, conf, "read", startup).isEmpty)
+
+    conf.set(s"fs.azure.account.key.$host", "operation-key")
+    val changed = AzureStorageConfig.forPaths(path, conf, "read", startup)
+    assert(changed(accountKey) == "operation-key")
+    assert(changed(authKey) == "SharedKey")
+    assert(changed(AzureStorageConfig.snapshotKey) == "true")
+
+    // The native client needs the auth type, which Hadoop defaults when the key alone is set.
+    conf.unset(s"fs.azure.account.auth.type.$host")
+    conf.set(s"fs.azure.account.key.$host", "startup-key")
+    val withoutAuthType = Map(accountKey -> "startup-key")
+    val filled = AzureStorageConfig.forPaths(path, conf, "read", withoutAuthType)
+    assert(filled(authKey) == "SharedKey")
+  }
+
   test("non-Azure paths do not initialize a SAS provider") {
     val conf = config("unused")
     conf.set("test.fail", "true")

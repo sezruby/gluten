@@ -18,6 +18,8 @@ package org.apache.gluten.backendsapi.velox
 
 import org.apache.gluten.config.{GlutenConfig, VeloxConfig}
 
+import org.apache.spark.SparkEnv
+
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
 import org.apache.hadoop.util.ReflectionUtils
@@ -47,15 +49,28 @@ private[apache] object AzureStorageConfig {
     Option(conf.get(s"$key.$account")).orElse(Option(conf.get(key))).filter(_.nonEmpty)
   }
 
+  /** Azure settings the native backend received when the executor started. */
+  private def startupConf: Map[String, String] = {
+    val prefix = GlutenConfig.HADOOP_PREFIX + GlutenConfig.ABFS_PREFIX
+    Option(SparkEnv.get) match {
+      case Some(env) => env.conf.getAll.filter(_._1.startsWith(prefix)).toMap
+      case None => Map.empty
+    }
+  }
+
   /**
    * Snapshots the credentials the Hadoop provider gives this operation. The native SAS client uses
    * a fixed token; providers that refresh tokens during a single operation need a native refresh
    * callback and are not represented by this snapshot.
+   *
+   * Returns an empty map when every captured setting equals the executor's startup setting. The
+   * native backend already has those settings, so the operation keeps the shared caches.
    */
   def forPaths(
       paths: Seq[String],
       conf: Configuration,
-      operation: String): Map[String, String] = {
+      operation: String,
+      startup: Map[String, String] = startupConf): Map[String, String] = {
     val result = mutable.Map.empty[String, String]
     paths.foreach {
       path =>
@@ -107,12 +122,12 @@ private[apache] object AzureStorageConfig {
           }
         }
     }
-    if (result.nonEmpty) {
-      // File handles are scoped separately from the credential-aware filesystem cache.
+    if (result.forall { case (key, value) => startup.get(key).contains(value) }) {
+      Map.empty
+    } else {
       result(snapshotKey) = "true"
-      result("spark.gluten.sql.columnar.backend.velox.fileHandleCacheEnabled") = "false"
+      result.toMap
     }
-    result.toMap
   }
 
   private def sasFromProvider(

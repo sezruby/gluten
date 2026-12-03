@@ -261,7 +261,7 @@ case class WholeStageTransformer(child: SparkPlan, materializeInput: Boolean = f
 
     val scanConfigs = findAllLeafTransformers().collect {
       case scan: BasicScanExecTransformer if !scan.nativeScanConfig.isEmpty => scan.nativeScanConfig
-    }
+    }.distinct
     require(scanConfigs.size <= 1, "Credentialed native scans must have separate stage contexts")
     WholeStageTransformContext(
       planNode,

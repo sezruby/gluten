@@ -50,8 +50,7 @@ class VeloxFormatWriterInjectsSuite extends AnyFunSuite {
         "spark.sql.parquet.compression.codec" -> "snappy",
         s"spark.hadoop.$keyConf" -> "the-key",
         "spark.hadoop.fs.azure.account.auth.type.account.dfs.core.windows.net" -> "SharedKey",
-        AzureStorageConfig.snapshotKey -> "true",
-        "spark.gluten.sql.columnar.backend.velox.fileHandleCacheEnabled" -> "false"
+        AzureStorageConfig.snapshotKey -> "true"
       ))
     // The write's own settings are not changed.
     assert(nativeConf.asScala == Map("spark.sql.parquet.compression.codec" -> "snappy"))

@@ -191,12 +191,20 @@ case class ColumnarCollapseTransformStages(glutenConf: GlutenConfig) extends Rul
     case _ => false
   }
 
-  /** Inserts an InputIteratorTransformer on top of those that do not support transform. */
-  private def insertInputIteratorTransformer(plan: SparkPlan): SparkPlan = {
+  /**
+   * Inserts an InputIteratorTransformer on top of those that do not support transform.
+   *
+   * When `separateScopedScans` is set, scans with credentials of their own also get their own
+   * stage.
+   */
+  private def insertInputIteratorTransformer(
+      plan: SparkPlan,
+      separateScopedScans: Boolean): SparkPlan = {
     plan match {
-      case scan: BasicScanExecTransformer if !scan.nativeScanConfig.isEmpty =>
-        // Each credentialed scan gets its own native connector. The adapter passes batches,
-        // so a join of two scopes on the same account does not convert their rows.
+      case scan: BasicScanExecTransformer
+          if separateScopedScans && !scan.nativeScanConfig.isEmpty =>
+        // The adapter passes batches, so a join of two scopes on the same account does not
+        // convert their rows.
         ColumnarCollapseTransformStages.wrapInputIteratorTransformer(
           WholeStageTransformer(scan)(-1))
       case p if p.isInstanceOf[WholeStageTransformer] || !supportTransform(p) =>
@@ -204,16 +212,29 @@ case class ColumnarCollapseTransformStages(glutenConf: GlutenConfig) extends Rul
         //  transformers.
         ColumnarCollapseTransformStages.wrapInputIteratorTransformer(insertWholeStageTransformer(p))
       case p =>
-        p.withNewChildren(p.children.map(insertInputIteratorTransformer))
+        p.withNewChildren(p.children.map(insertInputIteratorTransformer(_, separateScopedScans)))
     }
+  }
+
+  /** Returns the scans that `insertInputIteratorTransformer` keeps in the current stage. */
+  private def stageScans(plan: SparkPlan): Seq[BasicScanExecTransformer] = plan match {
+    case p if p.isInstanceOf[WholeStageTransformer] || !supportTransform(p) => Seq.empty
+    case scan: BasicScanExecTransformer => Seq(scan)
+    case p => p.children.flatMap(stageScans)
   }
 
   private def insertWholeStageTransformer(plan: SparkPlan): SparkPlan = {
     plan match {
       case wst: WholeStageTransformer => wst
       case t if supportTransform(t) =>
+        // A native stage has one connector configuration. Scans with different credentials
+        // therefore need separate stages; scans that agree stay in this one.
+        val separateScopedScans =
+          t.children.flatMap(stageScans).map(_.nativeScanConfig).distinct.size > 1
         // transformStageId will be updated by rule `GenerateTransformStageId`.
-        WholeStageTransformer(t.withNewChildren(t.children.map(insertInputIteratorTransformer)))(-1)
+        WholeStageTransformer(
+          t.withNewChildren(
+            t.children.map(insertInputIteratorTransformer(_, separateScopedScans))))(-1)
       case other =>
         other.withNewChildren(other.children.map(insertWholeStageTransformer))
     }
