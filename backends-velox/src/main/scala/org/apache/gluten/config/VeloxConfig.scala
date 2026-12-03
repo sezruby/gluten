@@ -142,6 +142,14 @@ class VeloxConfig(conf: SQLConf) extends GlutenConfig(conf) {
 }
 
 object VeloxConfig extends ConfigRegistry {
+  val AZURE_SAS_PROVIDER_SNAPSHOT_ENABLED =
+    buildConf("spark.gluten.sql.columnar.backend.velox.azure.sasProviderSnapshot.enabled")
+      .doc("Resolve a Hadoop SAS provider on the driver for each native ABFS scan or write. " +
+        "Enable only for providers returning a token valid for the entire operation; " +
+        "native clients cannot refresh this token during the operation.")
+      .booleanConf
+      .createWithDefault(false)
+
   override def get: VeloxConfig = {
     new VeloxConfig(SQLConf.get)
   }

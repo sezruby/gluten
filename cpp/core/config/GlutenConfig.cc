@@ -70,7 +70,10 @@ std::string printConfig(const std::unordered_map<std::string, std::string>& conf
   auto redactionRegex = getRedactionRegex(conf);
 
   for (const auto& [k, v] : conf) {
-    if (boost::regex_search(k, redactionRegex)) {
+    const bool azureCredential = k.find("fs.azure.account.key") != std::string::npos ||
+        k.find("fs.azure.sas.fixed.token") != std::string::npos ||
+        k.find("fs.azure.account.oauth2.client.secret") != std::string::npos;
+    if (azureCredential || boost::regex_search(k, redactionRegex)) {
       oss << " [" << k << ", " << kSparkRedactionString << "]\n";
     } else {
       oss << " [" << k << ", " << v << "]\n";

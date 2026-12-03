@@ -19,6 +19,7 @@
 #include <folly/executors/thread_factory/NamedThreadFactory.h>
 #include <folly/json.h>
 #include <folly/system/ThreadName.h>
+#include <algorithm>
 #include <optional>
 #include "VeloxBackend.h"
 #include "VeloxPlanConverter.h"
@@ -289,11 +290,17 @@ std::shared_ptr<velox::core::QueryCtx> WholeStageResultIterator::createNewVeloxQ
     connectorConfigs[connectorIds_.cudfHive] = hiveSessionConfig;
   }
 #endif
+  // The byte cache is keyed by filename. A different SAS scope must authorize
+  // access itself rather than consume bytes cached by a previous scope.
+  const bool scopedAzure =
+      std::any_of(veloxCfg_->rawConfigs().begin(), veloxCfg_->rawConfigs().end(), [](const auto& entry) {
+        return entry.first.starts_with("spark.hadoop.fs.azure.");
+      });
   std::shared_ptr<velox::core::QueryCtx> ctx = velox::core::QueryCtx::create(
       executor_,
       facebook::velox::core::QueryConfig{getQueryContextConf()},
       connectorConfigs,
-      gluten::VeloxBackend::get()->getAsyncDataCache(),
+      scopedAzure ? nullptr : gluten::VeloxBackend::get()->getAsyncDataCache(),
       memoryManager_->getAggregateMemoryPool(),
       spillExecutor_,
       fmt::format(

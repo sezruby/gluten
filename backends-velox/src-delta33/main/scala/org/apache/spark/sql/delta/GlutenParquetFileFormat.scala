@@ -16,6 +16,8 @@
  */
 package org.apache.spark.sql.delta
 
+import org.apache.gluten.backendsapi.BackendsApiManager
+import org.apache.gluten.config.GlutenConfig
 import org.apache.gluten.execution.datasource.GlutenFormatFactory
 
 import org.apache.spark.internal.Logging
@@ -60,9 +62,25 @@ class GlutenParquetFileFormat
     val conf = ContextUtil.getConfiguration(job)
     val parquetOptions = new ParquetOptions(options, sparkSession.sessionState.conf)
     conf.set(ParquetOutputFormat.COMPRESSION, parquetOptions.compressionCodecClassName)
-    val nativeConf =
+    val nativeConf = new java.util.HashMap[String, String](
       GlutenFormatFactory("parquet")
-        .nativeConf(options, parquetOptions.compressionCodecClassName)
+        .nativeConf(options, parquetOptions.compressionCodecClassName))
+
+    val outputPath = org.apache.hadoop.mapreduce.lib.output.FileOutputFormat.getOutputPath(job)
+    if (outputPath != null) {
+      val storageConf = new org.apache.hadoop.conf.Configuration(conf)
+      val sessionConf = sparkSession.sessionState.conf.getAllConfs
+      sessionConf.foreach {
+        case (key, value) if key.startsWith(GlutenConfig.HADOOP_PREFIX) =>
+          storageConf.set(key.substring(GlutenConfig.HADOOP_PREFIX.length), value)
+        case _ =>
+      }
+      sessionConf.foreach { case (key, value) => storageConf.set(key, value) }
+      options.foreach { case (key, value) => storageConf.set(key, value) }
+      BackendsApiManager.getSettings.nativeWriteConfig(outputPath.toString, storageConf).foreach {
+        case (key, value) => nativeConf.put(key, value)
+      }
+    }
 
     new OutputWriterFactory {
       override def getFileExtension(context: TaskAttemptContext): String = {

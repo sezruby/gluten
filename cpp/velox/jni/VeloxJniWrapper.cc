@@ -534,6 +534,8 @@ JNIEXPORT jlong JNICALL Java_org_apache_gluten_datasource_VeloxDataSourceJniWrap
     auto datasourceOptions = gluten::parseConfMap(env, safeArray.elems(), safeArray.length());
     auto& sparkConf = ctx->getConfMap();
     datasourceOptions.insert(sparkConf.begin(), sparkConf.end());
+    const auto& backendConf = VeloxBackend::get()->getBackendConf()->rawConfigs();
+    datasourceOptions.insert(backendConf.begin(), backendConf.end());
     auto schema = gluten::arrowGetOrThrow(arrow::ImportSchema(reinterpret_cast<struct ArrowSchema*>(cSchema)));
     handle = ctx->saveObject(runtime->createDataSource(jStringToCString(env, filePath), schema));
     auto datasource = ObjectStore::retrieve<VeloxDataSource>(handle);
