@@ -30,6 +30,19 @@ static bool isPlain(const std::string& output, const std::string& key, const std
   return output.find("[" + key + ", " + value + "]") != std::string::npos;
 }
 
+TEST(PrintConfig, AzureCredentialsAreAlwaysRedacted) {
+  std::unordered_map<std::string, std::string> conf = {
+      {kSparkRedactionRegex, "only-this-unrelated-key"},
+      {"spark.hadoop.fs.azure.account.key.account.dfs.core.windows.net", "account-secret"},
+      {"spark.hadoop.fs.azure.sas.fixed.token.account.dfs.core.windows.net", "sas-secret"},
+      {"spark.hadoop.fs.azure.account.oauth2.client.secret.account.dfs.core.windows.net", "oauth-secret"},
+  };
+  const auto out = printConfig(conf);
+  EXPECT_EQ(out.find("account-secret"), std::string::npos);
+  EXPECT_EQ(out.find("sas-secret"), std::string::npos);
+  EXPECT_EQ(out.find("oauth-secret"), std::string::npos);
+}
+
 // ── Default-redaction tests (no spark.redaction.regex in config) ─────────────
 
 TEST(PrintConfig, DefaultRedactsPassword) {
