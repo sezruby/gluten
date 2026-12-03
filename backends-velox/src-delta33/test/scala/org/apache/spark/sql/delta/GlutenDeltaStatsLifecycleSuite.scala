@@ -37,7 +37,9 @@ import org.apache.spark.sql.vectorized.ColumnarBatch
 import org.apache.spark.task.{TaskResourceRegistry, TaskResources}
 
 import org.apache.arrow.vector.BigIntVector
+import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
+import org.apache.hadoop.mapreduce.Job
 import org.scalatest.concurrent.Eventually
 
 import java.lang.management.ManagementFactory
@@ -69,6 +71,22 @@ class GlutenDeltaStatsLifecycleSuite extends GlutenQueryTest with SharedSparkSes
       .set("spark.databricks.delta.snapshotPartitions", "1")
       .set("spark.sql.ansi.enabled", "false")
       .set(GlutenConfig.GLUTEN_ANSI_FALLBACK_ENABLED.key, "false")
+  }
+
+  test("prepareWrite accepts the format factory's immutable configuration for ABFS") {
+    val conf = new Configuration(false)
+    conf.set("fs.azure.account.auth.type.account.dfs.core.windows.net", "SharedKey")
+    conf.set("fs.azure.account.key.account.dfs.core.windows.net", "test-key")
+    val job = Job.getInstance(conf)
+    job.getConfiguration.set(
+      "mapreduce.output.fileoutputformat.outputdir",
+      "abfss://container@account.dfs.core.windows.net/table")
+    val factory = new GlutenParquetFileFormat().prepareWrite(
+      spark,
+      job,
+      Map.empty,
+      new StructType().add("id", LongType))
+    assert(factory != null)
   }
 
   private def statisticsThreads: Set[Long] =

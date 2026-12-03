@@ -47,7 +47,7 @@ class VeloxParquetDataSourceABFS final : public VeloxParquetDataSource {
     auto hiveConf = createHiveConnectorConfig(
         std::make_shared<facebook::velox::config::ConfigBase>(std::unordered_map<std::string, std::string>(sparkConfs)),
         FileSystemType::kAbfs);
-    facebook::velox::filesystems::registerAzureClientProvider(*hiveConf);
+
     auto fileSystem = filesystems::getFileSystem(filePath_, hiveConf);
     auto* abfsFileSystem = dynamic_cast<filesystems::AbfsFileSystem*>(fileSystem.get());
     sink_ = std::make_unique<dwio::common::WriteFileSink>(

@@ -197,3 +197,33 @@ df.write.option("parquet.block.rows").save()
 	</tr>
 </tbody>
 </table>
+
+## Azure credentials for native reads and writes
+
+ABFS credentials set on a read, a write, or the effective Hadoop configuration
+are captured for that operation when they differ from the executor's startup
+`spark.hadoop.fs.azure.*` settings. Operations that use the startup settings run
+as before, with the shared byte cache.
+
+When one native stage would contain scans with different captured credentials,
+each scan with captured credentials runs in its own stage and native connector;
+columnar batches pass between stages without converting the data to rows.
+ABFS filesystems use a SHA-256 identity of the complete connector configuration,
+so equal credential snapshots can reuse an instance and different snapshots stay
+isolated. The custom filesystem cache retains at most 128 instances. The byte
+cache is shared by the whole executor and keyed by file name, so operations with
+captured credentials bypass it; otherwise they could read bytes that another
+credential authorized. File handles stay cached: each task's native runtime has
+its own connectors, and each connector has its own file-handle cache.
+
+For Hadoop `SASTokenProvider` implementations returning a fixed token, set
+`spark.gluten.sql.columnar.backend.velox.azure.sasProviderSnapshot.enabled=true`.
+The provider is initialized on the driver with the effective Hadoop configuration,
+and its token is sent to native readers or writers as an account-scoped fixed SAS
+value. Enable this only when the token permits all requests and remains valid for
+the whole operation. Providers that must refresh tokens during an operation need
+a native refresh callback. The option defaults to false; an explicit
+`fs.azure.sas.fixed.token.<account-host>` is also supported.
+
+Native operation-scoped credentials require the Velox
+`registerAbfsFileSystem(AbfsCacheKeyFn)` registration API.
